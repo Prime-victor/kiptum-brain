@@ -1,0 +1,39 @@
+{
+  "name": "kiptum-brain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "dev": "tsx watch src/main.ts",
+    "auth:google": "tsx src/scripts/google-auth.ts",
+    "auth:spotify": "tsx src/scripts/spotify-auth.ts",
+    "auth:granola": "tsx src/scripts/granola-auth.ts",
+    "brief": "tsx src/scripts/run-job.ts brief",
+    "wrap": "tsx src/scripts/run-job.ts wrap",
+    "review": "tsx src/scripts/run-job.ts review",
+    "typecheck": "tsc --noEmit",
+    "jobs": "tsx src/scripts/run-job.ts jobs",
+    "smoke": "tsx src/scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.125",
+    "@mastra/core": "^1.91.0",
+    "@mastra/libsql": "^1.35.1",
+    "@mastra/memory": "^1.45.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@octokit/rest": "^22.0.1",
+    "dotenv": "^18.0.10",
+    "googleapis": "^191.0.0",
+    "grammy": "^1.48.0",
+    "gray-matter": "^4.0.3",
+    "node-cron": "^4.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/node-cron": "^3.0.11",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
