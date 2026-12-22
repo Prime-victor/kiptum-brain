@@ -10,6 +10,7 @@ import { scanJobs, setLeadStatus } from '../jobs-scout/scout.js';
 import { sendScanResults } from '../jobs-scout/notify.js';
 import { loadStore } from '../jobs-scout/store.js';
 import { jobLeadsTool } from '../tools/job-tools.js';
+import { cancelReminder, listReminders, reminderLine, snoozeReminder, whenLabel } from '../vault/reminders.js';
 
 const HELP = `Kiptum Brain 🧠
 Just talk to me: ask questions, tell me things to remember, forward messages.
@@ -23,7 +24,9 @@ Just talk to me: ask questions, tell me things to remember, forward messages.
 /jobs: scan for jobs now
 /leads: job leads you haven't acted on
 /birthdays: birthdays in the next 30 days
+/reminders: upcoming reminders (/reminders cancel <id> to drop one)
 
+To set a reminder, just say e.g. "remind me at 5pm to call Mum" or "every weekday at 9 check the sacco app".
 To add a birthday, just say e.g. "Mum's birthday is 14 March".
 To email someone, ask me to draft it: drafts are saved in the vault, never sent.`;
 
@@ -93,6 +96,31 @@ export function startBot() {
     await ctx.reply(status === 'applied' ? `✅ Logged as applied. I'll keep it in Jobs/Pipeline.` : '🙈 Skipped.');
   });
 
+  bot.command('reminders', async ctx => {
+    const [sub, id] = ctx.match.trim().split(/\s+/);
+    if (/^(cancel|delete|rm|stop)$/i.test(sub ?? '') && id) {
+      const r = cancelReminder(id.replace(/^\[|\]$/g, ''));
+      return ctx.reply(r ? `🗑️ Cancelled: ${r.text}` : `No reminder with id ${id}. Send /reminders to see them.`);
+    }
+    const all = listReminders();
+    if (!all.length) return ctx.reply('No reminders set. Say e.g. "remind me tomorrow at 9 to pay rent".');
+    await reply(ctx, `Upcoming reminders:\n${all.map(reminderLine).join('\n')}\n\nCancel one with /reminders cancel <id>.`);
+  });
+
+  bot.callbackQuery(/^rd:(\w+)$/, async ctx => {
+    await ctx.answerCallbackQuery({ text: 'Done ✅' });
+    await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {});
+  });
+
+  bot.callbackQuery(/^rs:(\w+):(\d+)$/, async ctx => {
+    const [, id, mins] = ctx.match as RegExpMatchArray;
+    const r = snoozeReminder(id, Number(mins));
+    if (!r) return ctx.answerCallbackQuery({ text: 'Reminder not found' });
+    await ctx.answerCallbackQuery({ text: `Snoozed until ${whenLabel(r.due)}` });
+    await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => {});
+    await ctx.reply(`⏰ Snoozed: I'll remind you again ${whenLabel(r.due)}.`);
+  });
+
   bot.command('savings', async ctx => ctx.reply(formatSummary(await savingsSummary())));
 
   bot.command('followups', async ctx => {
@@ -154,6 +182,7 @@ export function startBot() {
     { command: 'jobs', description: 'Scan for jobs now' },
     { command: 'leads', description: 'Job leads to act on' },
     { command: 'birthdays', description: 'Upcoming birthdays' },
+    { command: 'reminders', description: 'Upcoming reminders' },
     { command: 'wrap', description: 'Evening wrap now' },
     { command: 'review', description: 'Weekly review now' },
   ]).catch(() => {});

@@ -18,7 +18,7 @@ for (const [name, who] of [['Sacco rules', 'James Otieno'], ['Land title', 'Mum'
 
 // Point the app at the throwaway copy before any app module reads the config.
 Object.assign(process.env, {
-  VAULT_DIR: vault, DATA_DIR: path.join(tmp, 'data'),
+  VAULT_DIR: vault, DATA_DIR: path.join(tmp, 'data'), TIMEZONE: 'Africa/Nairobi',
   SAVINGS_PLAN: 'sacco=4000; im-bank=3000 i&m bank; mmf=3000 money-market',
   GITHUB_TOKEN: '', GOOGLE_CREDENTIALS_PATH: path.join(tmp, 'none.json'), GOOGLE_TOKEN_PATH: path.join(tmp, 'none-token.json'),
 });
@@ -62,5 +62,36 @@ ok((await readNote(fu.saved)).includes('status: done') && (await openFollowups()
 const cal: any = await (calendarTool as any).execute({}, {}); ok(/not connected/.test(cal.error), 'calendar reports not connected');
 const gh: any = await (githubInboxTool as any).execute({}, {}); ok(/not connected/.test(gh.error), 'github reports not connected');
 ok(chunk('a\n'.repeat(5000)).every(p => p.length <= 3900), 'telegram chunking');
+
+// Reminders (TIMEZONE is pinned to Africa/Nairobi above: UTC+3, no DST)
+const rem = await import('../vault/reminders.js');
+const { reminderTools } = await import('../tools/reminder-tools.js');
+const NOW = Date.parse('2027-01-05T10:00:00+03:00'); // a Tuesday
+ok(rem.parseWhen('2027-01-05T17:00') === Date.parse('2027-01-05T14:00:00Z'), 'bare local time read in TIMEZONE');
+ok(rem.parseWhen('2027-01-05T17:00:00+03:00') === Date.parse('2027-01-05T14:00:00Z'), 'explicit offset kept');
+ok(rem.parseWhen('next tuesday') === undefined, 'garbage time rejected');
+const fri = Date.parse('2027-01-08T09:00:00+03:00');
+ok(rem.nextOccurrence(fri, 'weekdays', fri) === Date.parse('2027-01-11T09:00:00+03:00'), 'weekdays skips the weekend');
+ok(rem.nextOccurrence(Date.parse('2027-01-31T09:00:00Z'), 'monthly', Date.parse('2027-01-31T09:00:00Z')) === Date.parse('2027-02-28T09:00:00Z'), 'monthly on the 31st falls back to month end');
+const past: any = rem.addReminder('x', '2027-01-04T09:00:00+03:00', 'none', NOW); ok(Boolean(past.error), 'one-off in the past rejected');
+const daily: any = rem.addReminder('stand-up', '2027-01-04T09:00:00+03:00', 'daily', NOW);
+ok(daily.due === '2027-01-06T06:00:00.000Z', 'repeating reminder in the past starts at its next time');
+const once: any = rem.addReminder('Call Mum', '2027-01-05T17:00', 'none', NOW);
+ok(rem.listReminders()[0]?.id === once.id && rem.remindersOn('2027-01-05').length === 1, 'list sorted soonest first, remindersOn today');
+const outbox: string[] = [];
+let sent = await rem.deliverDue(async r => { outbox.push(r.text); }, Date.parse('2027-01-05T16:59:00+03:00'));
+ok(sent.length === 0, 'nothing sent before it is due');
+sent = await rem.deliverDue(async r => { outbox.push(r.text); }, Date.parse('2027-01-06T09:30:00+03:00'));
+ok(outbox.join() === 'Call Mum,stand-up', `due reminders sent once each (${outbox.join()})`);
+ok(!rem.listReminders().some(r => r.id === once.id), 'one-off removed after sending');
+ok(rem.listReminders().find(r => r.id === daily.id)?.due === '2027-01-07T06:00:00.000Z', 'daily moved to tomorrow');
+const sn = rem.snoozeReminder(once.id, 60, Date.parse('2027-01-06T09:30:00+03:00'));
+ok(sn?.text === 'Call Mum' && sn.due === '2027-01-06T07:30:00.000Z', 'snooze works after a one-off fired');
+let failed = 0; await rem.deliverDue(async () => { failed++; throw new Error('offline'); }, Date.parse('2027-01-06T11:00:00+03:00'));
+ok(failed === 1 && rem.listReminders().some(r => r.id === sn!.id), 'failed send is kept for retry');
+const t: any = await (reminderTools.setReminderTool as any).execute({ text: 'Pay rent', at: '2099-01-01T09:00:00+03:00', repeat: 'monthly' }, {});
+ok(Boolean(t.saved) && /Thu 1 Jan, 09:00/.test(t.when), `set_reminder tool confirms the time (${t.when})`);
+const c: any = await (reminderTools.cancelReminderTool as any).execute({ id: `[${t.saved}]` }, {});
+ok(c.cancelled === t.saved, 'cancel_reminder by id');
 
 fs.rmSync(tmp, { recursive: true, force: true });

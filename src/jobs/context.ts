@@ -8,6 +8,7 @@ import { collectPlays, listeningSummary, spotifyConfigured } from '../integratio
 import { openFollowups, readNote, listNotes } from '../vault/vault.js';
 import { granolaConfigured } from '../integrations/granola.js';
 import { meetingsOn, syncGranolaMeetings } from '../vault/meetings.js';
+import { remindersOn, whenLabel } from '../vault/reminders.js';
 
 async function safe<T>(label: string, fn: () => Promise<T>): Promise<string> {
   try { return `### ${label}\n${JSON.stringify(await fn(), null, 1)}`; }
@@ -29,6 +30,7 @@ export async function morningContext(): Promise<string> {
     googleConfigured() ? safe('Unread important email (24h)', () => importantEmail(24)) : '### Email\n(not connected)',
     githubConfigured() ? safe('GitHub needing attention', githubInbox) : '### GitHub\n(not connected)',
     clickupConfigured() ? safe('ClickUp: overdue, due today, in progress', () => briefTasks(d)) : '### ClickUp\n(not connected)',
+    safe("Today's reminders", async () => remindersOn(d).map(r => `${whenLabel(r.due)}: ${r.text}`)),
     followupsBlock(),
     safe('Birthdays in the next 7 days (vault + calendar)', () => allUpcomingBirthdays(7)),
     safe('Savings this month', async () => formatSummary(await savingsSummary())),
@@ -42,6 +44,7 @@ export async function eveningContext(): Promise<string> {
     safe("Today's daily note", () => readNote(`Daily/${today()}.md`)),
     githubConfigured() ? safe('GitHub activity today', () => githubActivity(`${today()}T00:00:00Z`)) : '### GitHub\n(not connected)',
     googleConfigured() ? safe("Tomorrow's calendar", () => eventsOnDay(today(1))) : '### Calendar\n(not connected)',
+    safe("Tomorrow's reminders", async () => remindersOn(today(1)).map(r => `${whenLabel(r.due)}: ${r.text}`)),
     clickupConfigured() ? safe('ClickUp: due tomorrow or overdue', () => briefTasks(today(1))) : '### ClickUp\n(not connected)',
     granolaConfigured() ? safe("Today's meetings (Granola) with action items", async () => {
       await syncGranolaMeetings().catch(() => null);

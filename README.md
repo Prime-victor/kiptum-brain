@@ -25,8 +25,9 @@ Everything personal stays out of this repo: your notes are in `vault/` (git-igno
 | Hourly | Granola meetings become `Meetings/` notes linked to People and Projects |
 | 23:55 / 23:59 | Spotify listening in the daily note; optional nightly git backup of the vault |
 | Payday | Checklist of this month's savings plan |
+| Any minute | Reminders you asked for ("remind me at 5pm to call Mum", "every weekday at 9…"), with Done / Snooze buttons |
 
-Telegram commands: `/today` `/wrap` `/review` `/log 4000 sacco` `/savings` `/followups` `/jobs` `/leads` `/birthdays`
+Telegram commands: `/today` `/wrap` `/review` `/log 4000 sacco` `/savings` `/followups` `/jobs` `/leads` `/birthdays` `/reminders`
 
 **It never sends email.** Gmail access is read-only; replies are drafted as notes in `Drafts/` for you to copy and send.
 
@@ -65,6 +66,13 @@ Start-ScheduledTask -TaskName 'Kiptum Brain'                              # star
 - It drops listings it has seen or that are clearly off-target, scores the rest against `Jobs/Profile.md` (plus `Jobs/CV.md` if present) with `SCORER_MODEL`, and notifies when fit ≥ `JOB_MIN_FIT` and the pay isn't below `min_salary_month`.
 - Matches become `Jobs/Leads/<date> <company> - <title>.md`; `Jobs/Pipeline.md` groups them by status.
 
+## Reminders
+- Ask in plain words: "remind me tomorrow at 9 to pay rent", "in 2 hours check the oven", "every weekday at 8:30 review ClickUp". The agent sets the exact time and replies with it, so a wrong guess is easy to spot.
+- Repeats: daily, weekdays, weekly, monthly (the 31st becomes the last day of shorter months).
+- They work without Google. Each one arrives with ✅ Done and ⏰ 15 min / 1 hour / Tomorrow snooze buttons. Today's reminders show in the morning brief and tomorrow's in the evening wrap.
+- `/reminders` lists them; `/reminders cancel <id>` drops one (or just ask the agent).
+- They live in `data/reminders.json`. If the PC was off when one was due, it's sent as soon as the bot is back, marked with the time it was due.
+
 ## Vault layout
 - `About Me.md`: your profile; `Home.md`: start page
 - `Goals/`, `Projects/` (put the GitHub repo in a project's `repo:` frontmatter), `People/`, `Follow-ups/`
@@ -72,9 +80,9 @@ Start-ScheduledTask -TaskName 'Kiptum Brain'                              # star
 
 ## Code map
 - `src/mastra/agent.ts`: the agent and its instructions
-- `src/tools/`: what the agent can do (vault, people, Gmail/Calendar/GitHub, ClickUp, Granola, Spotify, jobs)
+- `src/tools/`: what the agent can do (vault, people, Gmail/Calendar/GitHub, ClickUp, Granola, Spotify, jobs, reminders)
 - `src/integrations/`: API clients
-- `src/vault/`: vault helpers (notes, birthdays, ledger, drafts, meetings)
+- `src/vault/`: vault helpers (notes, birthdays, ledger, drafts, meetings) and the reminder store
 - `src/jobs/`: scheduled jobs and the context they gather; `src/jobs-scout/`: the job scout
 - `src/telegram/`: the bot
 

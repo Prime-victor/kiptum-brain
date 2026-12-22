@@ -13,7 +13,7 @@ export async function morningBrief() {
   const ctx = await morningContext();
   const text = await ask(
     `Write my morning brief for today. Keep it short enough to read in a minute on my phone:\n` +
-    `1) today's schedule, 2) emails that need a reply (who + what, skip newsletters/notifications), ` +
+    `1) today's schedule and reminders, 2) emails that need a reply (who + what, skip newsletters/notifications), ` +
     `3) GitHub items waiting on me, 4) follow-ups to chase today (mention any waiting 3+ days), ` +
     `5) savings status if it's past the 20th or close to payday, 6) one suggested focus for the day tied to my 2027 goals.\n` +
     `Don't write to the vault; I'll save it.\n\n${DATA_NOTE}\n\n${ctx}`,
