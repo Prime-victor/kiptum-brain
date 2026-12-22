@@ -8,6 +8,8 @@ import { syncGranolaMeetings } from '../vault/meetings.js';
 import { notify } from '../telegram/send.js';
 import { scanJobs } from '../jobs-scout/scout.js';
 import { sendScanResults } from '../jobs-scout/notify.js';
+import { deliverReminders } from '../telegram/reminders.js';
+import { followupNudge } from './followup-nudge.js';
 
 function run(name: string, fn: () => Promise<unknown>) {
   return async () => {
@@ -24,6 +26,9 @@ export function startScheduler() {
   cron.schedule(config.reviewCron, run('weekly review', weeklyReview), tz);
   cron.schedule(config.jobsCron, run('job scan', async () => sendScanResults(await scanJobs())), tz);
   cron.schedule(`0 9 ${config.paydayDay} * *`, run('payday reminder', paydayReminder), tz);
+  // Telegram reminders: checked every minute; missed ones (PC was off) go out on the next tick.
+  cron.schedule('* * * * *', () => { deliverReminders().catch(e => console.error('[reminders] failed:', e?.message ?? e)); }, tz);
+  cron.schedule(config.followupNudgeCron, run('follow-up nudge', () => followupNudge()), tz);
   cron.schedule(config.birthdayCron, run('birthday reminder', () => birthdayReminder()), tz);
   // Spotify only remembers the last 50 plays, so collect often; write the day's listening at 23:55.
   cron.schedule(config.spotifyCron, async () => {
@@ -49,5 +54,5 @@ export function startScheduler() {
       await notify(`⚠️ Tonight's vault backup to GitHub failed: ${String(e?.message ?? e).slice(0, 300)}\nIt will retry tomorrow night.`).catch(() => {});
     }
   }, tz);
-  console.log(`[scheduler] brief "${config.briefCron}", wrap "${config.wrapCron}", review "${config.reviewCron}", jobs "${config.jobsCron}", payday day ${config.paydayDay}, birthdays "${config.birthdayCron}", granola "${config.granolaCron}", vault backup "${config.vaultBackupCron}" (${config.timezone})`);
+  console.log(`[scheduler] brief "${config.briefCron}", wrap "${config.wrapCron}", review "${config.reviewCron}", jobs "${config.jobsCron}", payday day ${config.paydayDay}, birthdays "${config.birthdayCron}", follow-up nudge "${config.followupNudgeCron}", granola "${config.granolaCron}", vault backup "${config.vaultBackupCron}" (${config.timezone})`);
 }

@@ -6,7 +6,7 @@ import util from 'node:util';
  * bot token in the URL), so every console line is scrubbed before it is written.
  * Import this first in main.ts.
  */
-const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'CLICKUP_API_TOKEN'];
+const SECRET_ENV = ['TELEGRAM_BOT_TOKEN', 'OPENROUTER_API_KEY', 'ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'CLICKUP_API_TOKEN', 'STT_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY'];
 const secrets = SECRET_ENV.map(k => process.env[k]?.trim()).filter((v): v is string => Boolean(v && v.length >= 8));
 
 export function redact(text: string): string {

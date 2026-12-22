@@ -1,7 +1,7 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import {
-  appendToNote, ensureDaily, exists, listNotes, openFollowups, readNote, searchVault, writeNote,
+  appendToNote, ensureDaily, exists, listNotes, logFollowup, openFollowups, readNote, searchVault, writeNote,
 } from '../vault/vault.js';
 import { DESTINATIONS, formatSummary, logContribution, normalizeDestination, savingsSummary } from '../vault/ledger.js';
 import { today } from '../config.js';
@@ -96,13 +96,7 @@ export const closeFollowupTool = createTool({
   id: 'update_followup',
   description: 'Add a log entry to a follow-up and optionally change its status (open, waiting, done).',
   inputSchema: z.object({ path: z.string(), log: z.string(), status: z.enum(['open', 'waiting', 'done']).optional() }),
-  execute: async ({ path, log, status }) => {
-    let text = await readNote(path);
-    if (status) text = text.replace(/^status: .*$/m, `status: ${status}`);
-    await writeNote(path, text);
-    await appendToNote(path, `- ${today()}: ${log}`, '## Log');
-    return { saved: path, status };
-  },
+  execute: async ({ path, log, status }) => ({ saved: await logFollowup(path, log, status), status }),
 });
 
 export const logSavingsTool = createTool({

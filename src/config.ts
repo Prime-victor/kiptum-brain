@@ -10,6 +10,8 @@ export const config = {
   currency: env('CURRENCY', 'KSh'),
   /** Monthly savings plan, e.g. "sacco=4000; mmf=3000 money-market". Each entry: name=amount, then optional aliases. */
   savingsPlan: env('SAVINGS_PLAN'),
+  /** Monthly spending budget per category, e.g. "food=15000 lunch groceries; transport=8000 fare matatu uber". */
+  spendingBudget: env('SPENDING_BUDGET'),
 
   provider: env('LLM_PROVIDER', 'openrouter') as 'openrouter' | 'anthropic',
   model: env('MODEL', 'qwen/qwen4-max'),
@@ -33,6 +35,17 @@ export const config = {
   spotifyTokenPath: path.resolve(root, env('SPOTIFY_TOKEN_PATH', './secrets/spotify-token.json')),
   spotifyCron: env('SPOTIFY_CRON', '*/30 * * * *'),
   vaultBackupCron: env('VAULT_BACKUP_CRON', '59 23 * * *'),
+
+  /** Speech-to-text for Telegram voice notes: any OpenAI-compatible /audio/transcriptions endpoint (Groq by default). */
+  sttApiKey: (process.env.STT_API_KEY || process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY || '').trim(), // || so an empty GROQ_API_KEY= falls through
+  sttUrl: env('STT_URL', process.env.STT_API_KEY || process.env.GROQ_API_KEY || !process.env.OPENAI_API_KEY
+    ? 'https://api.groq.com/openai/v1/audio/transcriptions' : 'https://api.openai.com/v1/audio/transcriptions'),
+  sttModel: env('STT_MODEL', process.env.STT_API_KEY || process.env.GROQ_API_KEY || !process.env.OPENAI_API_KEY
+    ? 'whisper-large-v3-turbo' : 'whisper-1'),
+
+  /** Weekly nudge about follow-ups with no log entry for this many days. */
+  followupStaleDays: Number(env('FOLLOWUP_STALE_DAYS', '7')),
+  followupNudgeCron: env('FOLLOWUP_NUDGE_CRON', '0 9 * * 1'),
 
   timezone: env('TIMEZONE', 'Africa/Nairobi'),
   paydayDay: Number(env('PAYDAY_DAY', '28')),

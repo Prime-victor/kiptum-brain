@@ -140,3 +140,23 @@ export async function openFollowups() {
   }
   return out;
 }
+
+/** Add a dated log line to a follow-up and optionally change its status (open, waiting, done). */
+export async function logFollowup(rel: string, log: string, status?: string, date = today()) {
+  if (status) {
+    const text = await readNote(rel);
+    await writeNote(rel, /^status: .*$/m.test(text) ? text.replace(/^status: .*$/m, `status: ${status}`) : text);
+  }
+  await appendToNote(rel, `- ${date}: ${log}`, '## Log');
+  return rel;
+}
+
+/** Last day anything happened on a follow-up: the newest dated "## Log" line, or its "since" date. */
+export async function lastFollowupActivity(rel: string, since: string, asOf = today()): Promise<string> {
+  const text = await readNote(rel);
+  // Only the "## Log" section counts; a deadline listed elsewhere in the note is not activity.
+  const log = /^## Log[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text)?.[1] ?? '';
+  const dates = [...log.matchAll(/^- (\d{4}-\d{2}-\d{2})\b/gm)].map(m => m[1]);
+  const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+  return [since, ...dates].filter(d => d && isDate(d) && d <= asOf).sort().pop() ?? '';
+}
