@@ -1,3 +1,4 @@
+import './log-redact.js'; // first: scrub tokens from everything printed
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
@@ -25,7 +26,11 @@ if (!fs.existsSync(config.vaultDir) || fs.readdirSync(config.vaultDir).length ==
   console.log(`📁 Created a new vault at ${config.vaultDir} from vault-template/. Fill in "About Me.md".`);
 }
 
-console.log('🧠 Kiptum Brain starting');
+// A dropped connection shouldn't take the bot down; log it and carry on.
+process.on('unhandledRejection', e => console.error('[process] unhandled rejection:', e));
+process.on('uncaughtException', e => { console.error('[process] crash:', e); process.exit(1); }); // the start script restarts it
+
+console.log(`🧠 Kiptum Brain starting (${new Date().toISOString()})`);
 console.log(`   vault:    ${config.vaultDir}`);
 console.log(`   models:   ${config.provider} · chat ${config.model} · job scorer ${config.scorerModel}`);
 console.log(`   google:   ${googleConfigured() ? 'connected' : 'not connected (npm run auth:google)'}`);

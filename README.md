@@ -53,7 +53,12 @@ npm run brief          # run the morning brief once, now
 npm run wrap | review  # same for the other jobs
 npm run jobs           # job scan now
 ```
-It only works while your PC is on and `npm start` is running. On Windows, Task Scheduler → Create Task → Trigger *At log on* → Start a program `cmd.exe` with `/c cd /d <path to repo> && npm start >> data\log.txt 2>&1`.
+It only works while your PC is on. On Windows, keep it running in the background:
+```
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1   # starts at every logon
+Start-ScheduledTask -TaskName 'Kiptum Brain'                              # start it now
+```
+`scripts/run-forever.ps1` restarts the bot 15 seconds after it stops and logs to `data\log.txt`. Tokens and API keys are removed from everything it logs.
 
 ## Job scout
 - Sources: Remotive, Himalayas, Jobicy and Remote OK (public APIs, each match links back to the board), plus job-alert emails in Gmail (turn on alerts at LinkedIn, BrighterMonday, Fuzu, MyJobMag).
