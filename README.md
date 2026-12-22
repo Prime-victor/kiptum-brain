@@ -61,7 +61,7 @@ Start-ScheduledTask -TaskName 'Kiptum Brain'                              # star
 `scripts/run-forever.ps1` restarts the bot 15 seconds after it stops and logs to `data\log.txt`. Tokens and API keys are removed from everything it logs.
 
 ## Job scout
-- Sources: Remotive, Himalayas, Jobicy and Remote OK (public APIs, each match links back to the board), plus job-alert emails in Gmail (turn on alerts at LinkedIn, BrighterMonday, Fuzu, MyJobMag).
+- Sources: Remotive, Himalayas, Jobicy, Remote OK and We Work Remotely (remote roles), Annex Careers and MyJobMag (Kenyan roles), through their public APIs and feeds (each match links back to the original listing), plus job-alert emails in Gmail (turn on alerts at LinkedIn, BrighterMonday, Fuzu, MyJobMag).
 - It drops listings it has seen or that are clearly off-target, scores the rest against `Jobs/Profile.md` with `SCORER_MODEL`, and notifies when fit ≥ `JOB_MIN_FIT` and the pay isn't below `min_salary_month`.
 - Matches become `Jobs/Leads/<date> <company> - <title>.md`; `Jobs/Pipeline.md` groups them by status.
 

@@ -85,8 +85,92 @@ async function remoteok(days: number): Promise<Job[]> {
   }));
 }
 
+async function getText(url: string, timeout = 30_000): Promise<string> {
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(timeout) });
+  if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
+  return res.text();
+}
+
+/** Tiny RSS reader: each <item> as a map of its child tags (CDATA unwrapped). */
+function rssItems(xml: string): Record<string, string>[] {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, body]) => Object.fromEntries(
+    [...body.matchAll(/<([\w:]+)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g)].map(([, tag, v]) =>
+      [tag, v.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').trim()]),
+  ));
+}
+const isoDate = (s?: string) => { const t = Date.parse(s ?? ''); return Number.isNaN(t) ? '' : new Date(t).toISOString(); };
+const unescapeXml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+
+/** We Work Remotely: public RSS per category (robots.txt allows it). Title is "Company: Role". */
+const WWR_CATEGORIES = ['remote-full-stack-programming-jobs', 'remote-front-end-programming-jobs', 'remote-back-end-programming-jobs', 'remote-devops-sysadmin-jobs'];
+async function weworkremotely(days: number): Promise<Job[]> {
+  const out: Job[] = [];
+  for (const cat of WWR_CATEGORIES) {
+    for (const it of rssItems(await getText(`https://weworkremotely.com/categories/${cat}.rss`))) {
+      const posted = isoDate(it.pubDate);
+      if (!recent(posted, days)) continue;
+      const full = unescapeXml(it.title ?? '');
+      const i = full.indexOf(': ');
+      const url = unescapeXml(it.guid || it.link || '').split('?')[0];
+      out.push({
+        id: `wwr:${url.split('/').pop()}`, source: 'We Work Remotely', url, posted,
+        company: i > 0 ? full.slice(0, i) : '', title: i > 0 ? full.slice(i + 2) : full,
+        location: it.region || 'Remote', salaryText: '',
+        tags: [it.category, it.type, ...(it.skills ?? '').split(/,\s*|\sand\s/)].filter(Boolean),
+        description: clip(htmlToText(unescapeXml(it.description ?? ''))),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Annex Careers (Annex Technologies' own Kenyan job board; it also gathers Greenhouse,
+ * BrighterMonday and others). Its backend is on Render's free tier, so allow for a slow cold start.
+ */
+async function annexCareers(days: number): Promise<Job[]> {
+  const out: Job[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const data = JSON.parse(await getText(`https://annex-careers.onrender.com/api/jobs?per_page=100&page=${page}&sort_by=posted_date&sort_order=desc`, 90_000));
+    const jobs: any[] = data.jobs ?? [];
+    for (const j of jobs) {
+      const posted = j.posted_date ? isoDate(j.posted_date) : isoDate(j.first_seen_at);
+      if (j.kind && j.kind !== 'job') continue;
+      if (!recent(posted, days)) continue;
+      const salary = j.salary_min ? `${j.salary_currency ?? ''} ${j.salary_min}${j.salary_max ? `-${j.salary_max}` : ''}`.trim() : '';
+      out.push({
+        id: `annex:${j.id}`, source: 'Annex Careers', title: j.title ?? '', company: j.company ?? '',
+        url: j.apply_url || j.url || `https://careers.annex-technologies.com/jobs/${j.id}`,
+        location: j.location || (j.remote ? 'Remote' : ''), salaryText: salary, posted,
+        salaryMinUsdYear: j.salary_currency === 'USD' && j.salary_min ? Number(j.salary_min) || undefined : undefined,
+        tags: [j.tags, j.job_type, j.experience_level, j.source].filter(Boolean).map(String),
+        description: clip(htmlToText(j.description ?? '')),
+      });
+    }
+    if (page >= (data.pages ?? 1) || jobs.length === 0) break;
+  }
+  return out;
+}
+
+/** MyJobMag Kenya: its public job feed (latest ~100, all industries; the role filter drops the rest). */
+async function myjobmag(days: number): Promise<Job[]> {
+  return rssItems(await getText('https://www.myjobmag.co.ke/jobsxml.xml')).flatMap((it): Job[] => {
+    const posted = isoDate(it.pubDate);
+    if (!recent(posted, days)) return [];
+    const url = unescapeXml(it.link ?? '');
+    const m = (it.title ?? '').match(/^(.*?)\s+at\s+(.+)$/);
+    return [{
+      id: `myjobmag:${url.match(/id=(\d+)/)?.[1] ?? url}`, source: 'MyJobMag', url, posted,
+      title: it.position || m?.[1]?.trim() || it.title || '', company: it.company || m?.[2]?.trim() || '', location: it.location ? `${it.location}, Kenya` : 'Kenya',
+      salaryText: '', tags: [it.industry].filter(Boolean),
+      description: clip(htmlToText(it.description ?? '')),
+    }];
+  });
+}
+
 export const SOURCES: Record<string, (days: number) => Promise<Job[]>> = {
   Remotive: remotive, Himalayas: himalayas, Jobicy: jobicy, 'Remote OK': remoteok,
+  'We Work Remotely': weworkremotely, 'Annex Careers': annexCareers, MyJobMag: myjobmag,
 };
 
 export async function fetchAllBoards(days = 3): Promise<{ jobs: Job[]; errors: string[] }> {
