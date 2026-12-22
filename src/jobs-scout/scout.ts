@@ -82,7 +82,10 @@ async function jobsFromEmails(): Promise<Job[]> {
   return out;
 }
 
-export interface Lead { job: Job; score: Score; note: string; key: string }
+export interface Lead { job: Job; score: Score; note: string; key: string; target?: boolean }
+
+/** Fit bar for listings from a target company (Jobs/Profile.md target_companies): lower, so they're not missed. */
+const TARGET_MIN_FIT = Math.max(0, MIN_FIT - 20);
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|#^[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
@@ -152,6 +155,12 @@ export async function scanJobs(opts: { days?: number; maxScore?: number } = {}):
   const emailJobs = await jobsFromEmails().catch(e => { errors.push(`Gmail alerts: ${e.message}`); return [] as Job[]; });
   const all = [...emailJobs, ...boardJobs];
 
+  const profileText = await readNote('Jobs/Profile.md');
+  const fm = parseNote(profileText).frontmatter as Record<string, unknown>;
+  const targets = (Array.isArray(fm.target_companies) ? fm.target_companies : [fm.target_companies])
+    .filter(Boolean).map(t => String(t).toLowerCase().trim());
+  const isTarget = (j: Job) => targets.some(t => `${j.company} ${j.title}`.toLowerCase().includes(t));
+
   const fresh: Job[] = [];
   const batchSeen = new Set<string>();
   for (const j of all) {
@@ -159,12 +168,11 @@ export async function scanJobs(opts: { days?: number; maxScore?: number } = {}):
     if (store.seen[j.id] || store.seen[fp] || batchSeen.has(fp)) continue;
     batchSeen.add(fp);
     store.seen[j.id] = today(); store.seen[fp] = today();
-    if (looksRelevant(j) && locationOk(j)) fresh.push(j);
+    if (isTarget(j) ? locationOk(j) : looksRelevant(j) && locationOk(j)) fresh.push(j); // target companies skip the role prefilter
   }
+  fresh.sort((a, b) => Number(isTarget(b)) - Number(isTarget(a))); // targets are scored first
 
   // Listed pay clearly below the floor → skip without spending tokens.
-  const profileText = await readNote('Jobs/Profile.md');
-  const fm = parseNote(profileText).frontmatter as Record<string, unknown>;
   const minKes = Number(fm.min_salary_month ?? fm.min_salary_kes_month ?? 0);
   const candidates = fresh
     .filter(j => !j.salaryMinUsdYear || (j.salaryMinUsdYear / 12) * KES_PER_USD >= minKes * 0.9)
@@ -183,11 +191,12 @@ export async function scanJobs(opts: { days?: number; maxScore?: number } = {}):
   const leads: Lead[] = [];
   for (const s of scores.sort((a, b) => b.fit - a.fit)) {
     const job = candidates.find(c => c.id === s.id);
-    if (!job || s.fit < MIN_FIT || s.eligibleFromKenya === 'no' || s.salary === 'below') continue;
+    const target = job ? isTarget(job) : false;
+    if (!job || s.fit < (target ? TARGET_MIN_FIT : MIN_FIT) || s.eligibleFromKenya === 'no' || s.salary === 'below') continue;
     const note = await saveLead(job, s);
     const key = shortKey(job.id);
     store.leads[key] = { note, url: job.url };
-    leads.push({ job, score: s, note, key });
+    leads.push({ job, score: s, note, key, target });
   }
   saveStore(store);
   if (leads.length) await rebuildPipeline();

@@ -7,7 +7,7 @@ export function leadMessage(l: Lead): string {
   const s = l.score;
   return [
     `💼 ${l.job.title}`,
-    `🏢 ${l.job.company}`,
+    `🏢 ${l.job.company}${l.target ? '  🎯 target company' : ''}`,
     `📍 ${l.job.location || 'location not stated'}${s.eligibleFromKenya === 'unclear' ? ' (check if Kenya is OK)' : ''}`,
     `💰 ${s.salaryNote}`,
     `🎯 Fit ${s.fit}/100: ${s.why}`,
