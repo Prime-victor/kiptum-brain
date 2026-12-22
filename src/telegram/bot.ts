@@ -90,7 +90,8 @@ export function startBot() {
 
   bot.command('log', async ctx => {
     const [amountRaw, destRaw, ...rest] = ctx.match.trim().split(/\s+/);
-    const amount = Number(amountRaw?.replace(/[,k]/gi, m => (m.toLowerCase() === 'k' ? '000' : '')));
+    const m = /^(\d+(?:\.\d+)?)(k)?$/i.exec((amountRaw ?? '').replace(/,/g, ''));
+    const amount = m ? Number(m[1]) * (m[2] ? 1000 : 1) : 0; // 1.5k → 1500; negatives and junk → usage
     const dest = destRaw && normalizeDestination(destRaw);
     if (!amount || !dest) return ctx.reply(`Usage: /log 4000 ${DESTINATIONS[0] ?? 'sacco'} [note]\nDestinations: ${DESTINATIONS.join(', ') || 'none: set SAVINGS_PLAN in .env'}`);
     await logContribution(dest, amount, rest.join(' '));

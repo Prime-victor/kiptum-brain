@@ -37,7 +37,7 @@ export const config = {
   vaultBackupCron: env('VAULT_BACKUP_CRON', '59 23 * * *'),
 
   /** Speech-to-text for Telegram voice notes: any OpenAI-compatible /audio/transcriptions endpoint (Groq by default). */
-  sttApiKey: env('STT_API_KEY', env('GROQ_API_KEY', env('OPENAI_API_KEY'))),
+  sttApiKey: (process.env.STT_API_KEY || process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY || '').trim(), // || so an empty GROQ_API_KEY= falls through
   sttUrl: env('STT_URL', process.env.STT_API_KEY || process.env.GROQ_API_KEY || !process.env.OPENAI_API_KEY
     ? 'https://api.groq.com/openai/v1/audio/transcriptions' : 'https://api.openai.com/v1/audio/transcriptions'),
   sttModel: env('STT_MODEL', process.env.STT_API_KEY || process.env.GROQ_API_KEY || !process.env.OPENAI_API_KEY

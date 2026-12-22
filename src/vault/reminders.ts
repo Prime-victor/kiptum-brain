@@ -17,6 +17,10 @@ export interface Reminder {
   due: string;      // ISO instant (UTC)
   repeat: Repeat;
   created: string;  // ISO instant
+  /** Monthly only: the day of month asked for, so "the 31st" comes back to the 31st after February. */
+  day?: number;
+  /** Failed sends in a row; after too many the reminder is parked instead of retried forever. */
+  attempts?: number;
 }
 
 interface Store {
@@ -72,32 +76,59 @@ export function parseWhen(input: string, tz = config.timezone): number | undefin
   return guess - tzOffset(first, tz); // second pass settles DST edges
 }
 
-/** Weekday (0 = Sunday) of an instant in the configured timezone. */
-function weekdayIn(ms: number, tz = config.timezone): number {
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short' }).format(new Date(ms));
-  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(name);
+/** Local calendar parts of an instant in the configured timezone. */
+function localParts(ms: number, tz = config.timezone) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour, mi: +p.minute };
 }
 
-/** The first occurrence of a repeating reminder strictly after `now`. */
-export function nextOccurrence(dueMs: number, repeat: Repeat, now = Date.now()): number | undefined {
+const pad = (n: number) => String(n).padStart(2, '0');
+/** A local calendar date (overflow allowed, e.g. day 32) at h:mi in the configured timezone, as an instant. */
+function fromLocal(y: number, mo: number, d: number, h: number, mi: number, tz = config.timezone): number {
+  const n = new Date(Date.UTC(y, mo - 1, d));
+  return parseWhen(`${n.getUTCFullYear()}-${pad(n.getUTCMonth() + 1)}-${pad(n.getUTCDate())}T${pad(h)}:${pad(mi)}`, tz)!;
+}
+const daysInMonth = (y: number, mo: number) => new Date(Date.UTC(y, mo, 0)).getUTCDate();
+const isWeekend = (y: number, mo: number, d: number) => [0, 6].includes(new Date(Date.UTC(y, mo - 1, d)).getUTCDay());
+
+/** The local day of month of an instant, for Reminder.day. */
+export const localDay = (ms: number) => localParts(ms).d;
+
+/** Move an instant forward to the same local time on the next weekday, if it falls on a weekend. */
+export function skipWeekend(ms: number): number {
+  const p = localParts(ms);
+  let d = p.d;
+  while (isWeekend(p.y, p.mo, d)) d++;
+  return d === p.d ? ms : fromLocal(p.y, p.mo, d, p.h, p.mi);
+}
+
+/**
+ * The first occurrence of a repeating reminder strictly after `now`.
+ * Steps by local calendar days in the configured timezone, so the clock time holds across DST changes,
+ * and a monthly reminder keeps `day` (clamped to short months) instead of drifting to the 28th.
+ */
+export function nextOccurrence(dueMs: number, repeat: Repeat, now = Date.now(), day?: number, tz = config.timezone): number | undefined {
   if (repeat === 'none') return undefined;
-  const DAY = 86_400_000;
+  const p = localParts(dueMs, tz);
+  let { y, mo, d } = p;
+  const anchor = day ?? d;
   let t = dueMs;
-  for (let i = 0; i < 2000 && t <= now; i++) {
+  for (let i = 0; i < 5000 && t <= now; i++) {
     if (repeat === 'monthly') {
-      const d = new Date(t);
-      const day = d.getUTCDate();
-      d.setUTCDate(1);
-      d.setUTCMonth(d.getUTCMonth() + 1);
-      // keep "the 31st" as the last day in shorter months
-      const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-      d.setUTCDate(Math.min(day, last));
-      t = d.getTime();
+      mo += 1; if (mo > 12) { mo = 1; y += 1; }
+      d = Math.min(anchor, daysInMonth(y, mo));
     } else {
-      t += repeat === 'weekly' ? 7 * DAY : DAY;
+      const n = new Date(Date.UTC(y, mo - 1, d + (repeat === 'weekly' ? 7 : 1)));
+      y = n.getUTCFullYear(); mo = n.getUTCMonth() + 1; d = n.getUTCDate();
+      if (repeat === 'weekdays') while (isWeekend(y, mo, d)) {
+        const m = new Date(Date.UTC(y, mo - 1, d + 1));
+        y = m.getUTCFullYear(); mo = m.getUTCMonth() + 1; d = m.getUTCDate();
+      }
     }
+    t = fromLocal(y, mo, d, p.h, p.mi, tz);
   }
-  if (repeat === 'weekdays') while ([0, 6].includes(weekdayIn(t))) t += DAY;
   return t;
 }
 
@@ -115,17 +146,21 @@ export const reminderLine = (r: Reminder) => `• ${whenLabel(r.due)}${repeatLab
 export function addReminder(text: string, when: string, repeat: Repeat = 'none', now = Date.now()): Reminder | { error: string } {
   const clean = text.trim();
   if (!clean) return { error: 'Reminder text is empty.' };
+  if (clean.length > 3500) return { error: 'Reminder text is too long for Telegram; keep it under 3,500 characters.' };
   const ms = parseWhen(when);
   if (ms === undefined) return { error: `Couldn't read the time "${when}". Use ISO, e.g. 2027-01-05T17:00:00+03:00.` };
   let due = ms;
+  // "Every weekday" never starts on a weekend, even when the first time is in the future.
+  if (repeat === 'weekdays') due = skipWeekend(due);
+  const day = repeat === 'monthly' ? localDay(ms) : undefined;
   if (due < now - 60_000) {
     // A repeating reminder whose first time is already past starts at the next occurrence.
-    const next = nextOccurrence(due, repeat, now);
+    const next = nextOccurrence(due, repeat, now, day);
     if (next === undefined) return { error: `${whenLabel(new Date(ms).toISOString())} is in the past. Pick a future time.` };
     due = next;
   }
   const s = load();
-  const r: Reminder = { id: newId(), text: clean, due: new Date(due).toISOString(), repeat, created: new Date(now).toISOString() };
+  const r: Reminder = { id: newId(), text: clean, due: new Date(due).toISOString(), repeat, created: new Date(now).toISOString(), ...(day ? { day } : {}) };
   s.active[r.id] = r;
   save(s);
   return r;
@@ -165,20 +200,40 @@ export function remindersOn(date: string): Reminder[] {
  * A reminder whose send fails stays due and is retried next minute. Ones missed while the PC was off
  * are sent late, marked with when they were due, and repeats skip ahead rather than firing once per missed day.
  */
+const MAX_ATTEMPTS = 10;
+/** Telegram errors that retrying won't fix: bad request (e.g. text too long), bot blocked, chat gone. */
+const isPermanent = (e: any) => [400, 403].includes(e?.error_code ?? e?.status);
+
+/** After a send that failed for good: park it in `fired` (one-off) or move a repeat to its next time. */
+function retire(s: Store, r: Reminder, now: number) {
+  s.fired[r.id] = r;
+  const next = nextOccurrence(Date.parse(r.due), r.repeat, now, r.day);
+  if (next === undefined) delete s.active[r.id];
+  else s.active[r.id] = { ...r, attempts: 0, due: new Date(next).toISOString() };
+}
+
 export async function deliverDue(send: (r: Reminder, lateBy: number) => Promise<void>, now = Date.now()): Promise<Reminder[]> {
   const due = listReminders().filter(r => Date.parse(r.due) <= now);
   const sent: Reminder[] = [];
   for (const r of due) {
     try { await send(r, now - Date.parse(r.due)); } catch (e: any) {
-      console.error(`[reminders] send failed for ${r.id}:`, e?.message ?? e);
+      const s = load();
+      const cur = s.active[r.id];
+      if (!cur) continue; // cancelled meanwhile
+      const attempts = (cur.attempts ?? 0) + 1;
+      if (isPermanent(e) || attempts >= MAX_ATTEMPTS) {
+        console.error(`[reminders] giving up on ${r.id} after ${attempts} attempt(s):`, e?.message ?? e);
+        retire(s, cur, now);
+      } else {
+        if (attempts === 1) console.error(`[reminders] send failed for ${r.id}, will retry:`, e?.message ?? e);
+        s.active[r.id] = { ...cur, attempts };
+      }
+      save(s);
       continue;
     }
     const s = load();
     if (!s.active[r.id]) continue; // cancelled meanwhile
-    s.fired[r.id] = r;
-    const next = nextOccurrence(Date.parse(r.due), r.repeat, now);
-    if (next === undefined) delete s.active[r.id];
-    else s.active[r.id] = { ...r, due: new Date(next).toISOString() };
+    retire(s, { ...s.active[r.id], attempts: 0 }, now);
     save(s);
     sent.push(r);
   }

@@ -10,7 +10,7 @@ export const logExpenseTool = createTool({
     'Returns a warning when the category is near or over budget: pass it on.',
   inputSchema: z.object({
     amount: z.number().positive(), category: z.string(), note: z.string().optional(),
-    date: z.string().optional().describe('YYYY-MM-DD, defaults to today'),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD, e.g. 2027-01-05').optional().describe('YYYY-MM-DD, defaults to today'),
   }),
   execute: async ({ amount, category, note, date }) => {
     const r = await logExpense(category, amount, note ?? '', date);
@@ -21,7 +21,7 @@ export const logExpenseTool = createTool({
 export const spendingSummaryTool = createTool({
   id: 'spending_summary',
   description: 'Spending for a month (YYYY-MM, default this month) by category against the budget, plus last month to the same day.',
-  inputSchema: z.object({ month: z.string().optional() }),
+  inputSchema: z.object({ month: z.string().regex(/^\d{4}-\d{2}$/, 'Use YYYY-MM, e.g. 2027-01').optional() }),
   execute: async ({ month }) => {
     const s = await spendingSummary(month);
     return { ...s, text: formatSpending(s) };
