@@ -16,8 +16,21 @@ for (const [name, who] of [['Sacco rules', 'James Otieno'], ['Land title', 'Mum'
   put(`Follow-ups/${name}.md`, `---\ntype: followup\nstatus: waiting\nwaiting_on: "[[${who}]]"\nsince: 2027-01-01\n---\n# ${name}\n\n## Log\n`);
 }
 
+// A stand-in speech-to-text server, so the voice-note upload is tested without a real API.
+const http = await import('node:http');
+let sttRequest = { auth: '', body: '' };
+const stt = http.createServer((req, res) => {
+  let body = ''; req.setEncoding('latin1'); req.on('data', c => (body += c));
+  req.on('end', () => { sttRequest = { auth: String(req.headers.authorization), body }; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ text: ' Remind me at five to call Mum ' })); });
+});
+await new Promise<void>(r => stt.listen(0, '127.0.0.1', r));
+const sttPort = (stt.address() as import('node:net').AddressInfo).port;
+
 // Point the app at the throwaway copy before any app module reads the config.
 Object.assign(process.env, {
+  SPENDING_BUDGET: 'food=10000 lunch groceries; transport=5000 matatu uber',
+  STT_URL: `http://127.0.0.1:${sttPort}/v1/audio/transcriptions`, STT_API_KEY: 'test-stt-key-123', STT_MODEL: 'whisper-test',
+  FOLLOWUP_STALE_DAYS: '7',
   VAULT_DIR: vault, DATA_DIR: path.join(tmp, 'data'), TIMEZONE: 'Africa/Nairobi',
   SAVINGS_PLAN: 'sacco=4000; im-bank=3000 i&m bank; mmf=3000 money-market',
   GITHUB_TOKEN: '', GOOGLE_CREDENTIALS_PATH: path.join(tmp, 'none.json'), GOOGLE_TOKEN_PATH: path.join(tmp, 'none-token.json'),
@@ -93,5 +106,49 @@ const t: any = await (reminderTools.setReminderTool as any).execute({ text: 'Pay
 ok(Boolean(t.saved) && /Thu 1 Jan, 09:00/.test(t.when), `set_reminder tool confirms the time (${t.when})`);
 const c: any = await (reminderTools.cancelReminderTool as any).execute({ id: `[${t.saved}]` }, {});
 ok(c.cancelled === t.saved, 'cancel_reminder by id');
+
+// Spending
+const sp = await import('../vault/spending.js');
+const { spendingTools } = await import('../tools/spending-tools.js');
+ok(sp.normalizeCategory('Lunch') === 'food' && sp.normalizeCategory('uber') === 'transport' && sp.normalizeCategory('Gym!') === 'gym', 'spending categories: aliases and new ones');
+await sp.logExpense('food', 6000, 'groceries', '2026-12-10');
+await sp.logExpense('food', 3000, '', '2027-01-03');
+await sp.logExpense('transport', 1200, '', '2027-01-04');
+const near = await sp.logExpense('lunch', 5500, 'team lunch', '2027-01-05');
+ok(near.category === 'food' && /🟡 food is at 85%/.test(near.warning), `budget warning at 80%+ (${near.warning})`);
+const ss = await sp.spendingSummary('2027-01');
+ok(ss.total === 9700 && ss.categories[0].category === 'food' && ss.categories[0].spent === 8500 && ss.budgetTotal === 15000, 'spending summary by category');
+ok(sp.formatSpending(ss).includes('🟡 food: 8,500 / 10,000') && sp.formatSpending(ss).includes('Same point last month: KSh 6,000'), 'spending summary formats, compares with last month');
+ok((await sp.readExpenses('2027')).length === 3 && (await sp.readExpenses('2026')).length === 1, 'expenses go to the right year file');
+ok((await sp.spentOn('2027-01-05')).total === 5500, 'spent today');
+const lt: any = await (spendingTools.logExpenseTool as any).execute({ amount: 300, category: 'matatu', date: '2027-01-06' }, {});
+ok(lt.category === 'transport' && /Spending 2027-01/.test(lt.summary), 'log_expense tool');
+const over = await sp.logExpense('food', 2000, '', '2027-01-07');
+ok(/🔴 food is over budget/.test(over.warning), `over-budget warning (${over.warning})`);
+ok((await savingsSummary('2027-01')).monthTotal === 10000, 'spending does not touch the savings ledger');
+
+// Follow-up nudges (fixtures: 3 waiting since 2027-01-01, plus the closed test one)
+const nudge = await import('../jobs/followup-nudge.js');
+const { logFollowup } = await import('../vault/vault.js');
+ok((await nudge.staleFollowups(7, '2027-01-05')).length === 0, 'nothing stale after 4 days');
+let stale = await nudge.staleFollowups(7, '2027-01-10');
+ok(stale.length === 3 && stale.every(x => x.quietDays === 9), `3 follow-ups quiet 9 days (${stale.map(x => x.quietDays)})`);
+await logFollowup('Follow-ups/Invoice.md', 'Still waiting (checked via Telegram).', undefined, '2027-01-09');
+stale = await nudge.staleFollowups(7, '2027-01-10');
+ok(stale.length === 2 && !stale.some(x => x.title === 'Invoice'), '"still waiting" resets the clock');
+const k = nudge.followupKey('Follow-ups/Land title.md');
+ok((await nudge.followupByKey(k))?.title === 'Land title', 'button key finds the follow-up');
+await logFollowup('Follow-ups/Land title.md', 'Closed (via Telegram).', 'done', '2027-01-10');
+ok((await openFollowups()).length === 2 && /status: done/.test(await readNote('Follow-ups/Land title.md')), '"done" closes it');
+
+// Voice notes
+const speech = await import('../integrations/speech.js');
+const heard = await speech.transcribe(new TextEncoder().encode('OggS-fake-audio').buffer as ArrayBuffer, 'file_1.oga', 'audio/ogg');
+ok(heard === 'Remind me at five to call Mum', `transcript trimmed (${heard})`);
+ok(sttRequest.auth === 'Bearer test-stt-key-123' && /name="model"\r\n\r\nwhisper-test/.test(sttRequest.body) && /filename="file_1.oga"/.test(sttRequest.body) && sttRequest.body.includes('OggS-fake-audio'),
+  'voice upload: auth, model and file sent as multipart');
+const { redact } = await import('../log-redact.js');
+ok(!redact('key=test-stt-key-123').includes('test-stt-key-123'), 'speech key redacted from logs');
+stt.close();
 
 fs.rmSync(tmp, { recursive: true, force: true });

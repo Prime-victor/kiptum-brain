@@ -9,6 +9,7 @@ import { openFollowups, readNote, listNotes } from '../vault/vault.js';
 import { granolaConfigured } from '../integrations/granola.js';
 import { meetingsOn, syncGranolaMeetings } from '../vault/meetings.js';
 import { remindersOn, whenLabel } from '../vault/reminders.js';
+import { formatSpending, spendingSummary, spentOn } from '../vault/spending.js';
 
 async function safe<T>(label: string, fn: () => Promise<T>): Promise<string> {
   try { return `### ${label}\n${JSON.stringify(await fn(), null, 1)}`; }
@@ -44,6 +45,7 @@ export async function eveningContext(): Promise<string> {
     safe("Today's daily note", () => readNote(`Daily/${today()}.md`)),
     githubConfigured() ? safe('GitHub activity today', () => githubActivity(`${today()}T00:00:00Z`)) : '### GitHub\n(not connected)',
     googleConfigured() ? safe("Tomorrow's calendar", () => eventsOnDay(today(1))) : '### Calendar\n(not connected)',
+    safe('Spending today', () => spentOn(today())),
     safe("Tomorrow's reminders", async () => remindersOn(today(1)).map(r => `${whenLabel(r.due)}: ${r.text}`)),
     clickupConfigured() ? safe('ClickUp: due tomorrow or overdue', () => briefTasks(today(1))) : '### ClickUp\n(not connected)',
     granolaConfigured() ? safe("Today's meetings (Granola) with action items", async () => {
@@ -60,6 +62,7 @@ export async function weeklyContext(): Promise<string> {
   const dailies = (await listNotes('Daily')).filter(n => week.some(d => n.includes(d)));
   const parts = await Promise.all([
     safe('Savings this month', async () => formatSummary(await savingsSummary())),
+    safe('Spending this month vs budget', async () => formatSpending(await spendingSummary())),
     followupsBlock(),
     safe('Goals', async () => Promise.all((await listNotes('Goals')).map(async n => ({ note: n, text: (await readNote(n)).slice(0, 4000) })))),
     safe('Projects', async () => Promise.all((await listNotes('Projects')).map(async n => ({ note: n, text: (await readNote(n)).slice(0, 2500) })))),

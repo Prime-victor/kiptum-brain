@@ -8,14 +8,14 @@ import { config, today } from '../config.js';
  */
 export type Destination = string;
 
-const key = (s: string) => s.toLowerCase().trim().replace(/\s+/g, '-');
+export const key = (s: string) => s.toLowerCase().trim().replace(/\s+/g, '-');
 
-function parsePlan(raw: string) {
+export function parsePlan(raw: string, label = 'SAVINGS_PLAN') {
   const plan: Record<string, number> = {};
   const aliases: Record<string, string> = {};
   for (const part of raw.split(';').map(s => s.trim()).filter(Boolean)) {
     const m = part.match(/^([^=\s]+)\s*=\s*([\d,_]+)\s*(.*)$/);
-    if (!m) { console.warn(`[ledger] ignoring SAVINGS_PLAN entry "${part}" (expected name=amount)`); continue; }
+    if (!m) { console.warn(`[ledger] ignoring ${label} entry "${part}" (expected name=amount)`); continue; }
     const name = key(m[1]);
     plan[name] = Number(m[2].replace(/[,_]/g, ''));
     aliases[name] = name;

@@ -28,7 +28,7 @@ export async function morningBrief() {
 export async function eveningWrap() {
   const ctx = await eveningContext();
   const text = await ask(
-    `Write my evening wrap-up for today: what got done (from my daily note captures and GitHub activity), ` +
+    `Write my evening wrap-up for today: what got done (from my daily note captures and GitHub activity), what I spent today if anything, ` +
     `anything left hanging, tomorrow's first commitments, and one question to reflect on. Short and plain. ` +
     `Don't write to the vault; I'll save it.\n\n${DATA_NOTE}\n\n${ctx}`,
     `jobs-${today()}`,
@@ -42,7 +42,7 @@ export async function eveningWrap() {
 export async function weeklyReview() {
   const ctx = await weeklyContext();
   const text = await ask(
-    `Write my Sunday weekly review. Cover: wins this week; savings progress vs plan; progress on each goal and active project; ` +
+    `Write my Sunday weekly review. Cover: wins this week; savings progress vs plan; spending vs budget (call out categories over or near budget); progress on each goal and active project; ` +
     `follow-ups that are stuck; the week ahead; and the 3 most important things to do this week. ` +
     `Be honest if something stalled. Don't write to the vault; I'll save it.\n\n${DATA_NOTE}\n\n${ctx}`,
     `jobs-review-${today()}`,

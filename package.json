@@ -14,6 +14,7 @@
     "review": "tsx src/scripts/run-job.ts review",
     "typecheck": "tsc --noEmit",
     "jobs": "tsx src/scripts/run-job.ts jobs",
+    "nudge": "tsx src/scripts/run-job.ts nudge",
     "smoke": "tsx src/scripts/smoke.ts"
   },
   "dependencies": {

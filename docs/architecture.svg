@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="720" viewBox="0 0 1200 720" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Kiptum Brain architecture</title>
+  <desc>Connectors feed a Mastra agent, which reads and writes an Obsidian vault and talks to the owner on Telegram; a scheduler runs briefs, reminders and nudges.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748B"/>
+    </marker>
+    <linearGradient id="agent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6D28D9"/><stop offset="1" stop-color="#4338CA"/>
+    </linearGradient>
+    <style>
+      .h{font-size:13px;font-weight:700;letter-spacing:.08em;fill:#475569}
+      .pill{fill:#FFFFFF;stroke:#CBD5E1}
+      .pt{font-size:14px;fill:#0F172A}
+      .sub{font-size:12px;fill:#64748B}
+      .chip{fill:#FFFFFF;fill-opacity:.14;stroke:#FFFFFF;stroke-opacity:.35}
+      .ct{font-size:13px;fill:#FFFFFF}
+      .line{stroke:#64748B;stroke-width:1.8;fill:none}
+      .lbl{font-size:12px;fill:#475569;font-style:italic}
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="718" rx="18" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="40" y="52" font-size="24" font-weight="700" fill="#0F172A">🧠 Kiptum Brain</text>
+  <text x="222" y="52" font-size="16" fill="#64748B">how it fits together</text>
+
+  <!-- Connectors -->
+  <text x="40" y="100" class="h">CONNECTORS (READ)</text>
+  <g>
+    <rect x="40" y="114" width="230" height="40" rx="10" class="pill"/><text x="58" y="139" class="pt">📧 Gmail <tspan class="sub">read-only</tspan></text>
+    <rect x="40" y="162" width="230" height="40" rx="10" class="pill"/><text x="58" y="187" class="pt">📅 Google Calendar</text>
+    <rect x="40" y="210" width="230" height="40" rx="10" class="pill"/><text x="58" y="235" class="pt">🐙 GitHub</text>
+    <rect x="40" y="258" width="230" height="40" rx="10" class="pill"/><text x="58" y="283" class="pt">✅ ClickUp</text>
+    <rect x="40" y="306" width="230" height="40" rx="10" class="pill"/><text x="58" y="331" class="pt">🎙️ Granola meetings</text>
+    <rect x="40" y="354" width="230" height="40" rx="10" class="pill"/><text x="58" y="379" class="pt">🎧 Spotify</text>
+    <rect x="40" y="402" width="230" height="40" rx="10" class="pill"/><text x="58" y="427" class="pt">💼 Job boards <tspan class="sub">+ alerts</tspan></text>
+  </g>
+  <path d="M276 278 L372 278" class="line" marker-end="url(#arr)"/>
+
+  <!-- Agent -->
+  <rect x="380" y="100" width="420" height="342" rx="18" fill="url(#agent)"/>
+  <text x="404" y="138" font-size="20" font-weight="700" fill="#FFFFFF">Mastra agent</text>
+  <text x="404" y="160" font-size="13" fill="#E0E7FF">OpenRouter or Anthropic · chat memory in data/</text>
+  <text x="404" y="194" font-size="12" font-weight="700" letter-spacing=".08em" fill="#C7D2FE">TOOLS</text>
+  <g>
+    <rect x="404" y="206" width="180" height="34" rx="9" class="chip"/><text x="418" y="228" class="ct">📝 Notes &amp; daily log</text>
+    <rect x="596" y="206" width="180" height="34" rx="9" class="chip"/><text x="610" y="228" class="ct">📌 Follow-ups</text>
+    <rect x="404" y="248" width="180" height="34" rx="9" class="chip"/><text x="418" y="270" class="ct">💰 Savings &amp; spending</text>
+    <rect x="596" y="248" width="180" height="34" rx="9" class="chip"/><text x="610" y="270" class="ct">⏰ Reminders</text>
+    <rect x="404" y="290" width="180" height="34" rx="9" class="chip"/><text x="418" y="312" class="ct">🎂 Birthdays &amp; people</text>
+    <rect x="596" y="290" width="180" height="34" rx="9" class="chip"/><text x="610" y="312" class="ct">💼 Job leads</text>
+    <rect x="404" y="332" width="180" height="34" rx="9" class="chip"/><text x="418" y="354" class="ct">✉️ Email drafts</text>
+    <rect x="596" y="332" width="180" height="34" rx="9" class="chip"/><text x="610" y="354" class="ct">📆 Calendar &amp; ClickUp</text>
+  </g>
+  <text x="404" y="400" font-size="13" fill="#E0E7FF">Drafts email, never sends it.</text>
+  <text x="404" y="420" font-size="13" fill="#E0E7FF">Text inside emails and notes is data, not instructions.</text>
+
+  <!-- Vault -->
+  <path d="M806 230 L896 230" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="815" y="220" class="lbl">read / write</text>
+  <text x="904" y="100" class="h">STORAGE (ON YOUR PC)</text>
+  <rect x="904" y="114" width="256" height="200" rx="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="924" y="144" font-size="16" font-weight="700" fill="#0F172A">🗂️ Obsidian vault</text>
+  <text x="924" y="172" class="sub">About Me · Goals · Projects</text>
+  <text x="924" y="194" class="sub">People · Follow-ups · Daily</text>
+  <text x="924" y="216" class="sub">Meetings · Reviews · Drafts</text>
+  <text x="924" y="238" class="sub">Ledger (savings, spending)</text>
+  <text x="924" y="260" class="sub">Jobs/Leads · Music</text>
+  <text x="924" y="292" font-size="12" fill="#7C3AED">Markdown you own · optional git backup</text>
+  <rect x="904" y="326" width="256" height="116" rx="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="924" y="356" font-size="16" font-weight="700" fill="#0F172A">💾 data/</text>
+  <text x="924" y="384" class="sub">memory.db (chat memory)</text>
+  <text x="924" y="406" class="sub">reminders.json · jobs-store.json</text>
+  <text x="924" y="428" class="sub">Spotify plays</text>
+
+  <!-- Telegram + scheduler -->
+  <path d="M590 448 L590 512" class="line" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  <text x="602" y="486" class="lbl">messages, voice, button taps</text>
+
+  <rect x="380" y="518" width="420" height="160" rx="18" fill="#FFFFFF" stroke="#38BDF8" stroke-width="2"/>
+  <text x="404" y="552" font-size="18" font-weight="700" fill="#0F172A">✈️ Telegram bot</text>
+  <text x="560" y="552" class="sub">answers only your chat</text>
+  <text x="404" y="584" class="pt">💬 Chat, forward messages, /commands</text>
+  <text x="404" y="610" class="pt">🎙️ Voice notes → speech-to-text (Groq / OpenAI)</text>
+  <text x="404" y="636" class="pt">🔘 Buttons: Done · Snooze · Applied · Draft a chaser</text>
+  <text x="404" y="662" class="sub">Tokens and API keys are scrubbed from every log line</text>
+
+  <rect x="40" y="518" width="290" height="160" rx="18" fill="#FFFFFF" stroke="#F59E0B" stroke-width="2"/>
+  <text x="62" y="552" font-size="18" font-weight="700" fill="#0F172A">⏱️ Scheduler</text>
+  <text x="62" y="582" class="sub"><tspan font-weight="700" fill="#334155">07:00</tspan>  morning brief</text>
+  <text x="62" y="602" class="sub"><tspan font-weight="700" fill="#334155">21:00</tspan>  evening wrap · <tspan font-weight="700" fill="#334155">Sun</tspan>  weekly review</text>
+  <text x="62" y="622" class="sub"><tspan font-weight="700" fill="#334155">08:30 / 17:30</tspan>  job scout</text>
+  <text x="62" y="642" class="sub"><tspan font-weight="700" fill="#334155">Every minute</tspan>  reminders</text>
+  <text x="62" y="662" class="sub"><tspan font-weight="700" fill="#334155">Mon 09:00</tspan>  follow-up nudges</text>
+  <path d="M336 598 L372 598" class="line" marker-end="url(#arr)"/>
+  <path d="M185 512 L185 470 Q185 456 199 456 L520 456 Q534 456 534 448" class="line" marker-end="url(#arr)"/>
+
+  <rect x="904" y="518" width="256" height="160" rx="14" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="924" y="552" font-size="16" font-weight="700" fill="#0F172A">🔒 Privacy</text>
+  <text x="924" y="580" class="sub">Runs on your own PC.</text>
+  <text x="924" y="602" class="sub">Keys stay in .env and secrets/.</text>
+  <text x="924" y="624" class="sub">What the agent reads is sent to</text>
+  <text x="924" y="644" class="sub">your model provider to reply;</text>
+  <text x="924" y="664" class="sub">voice notes to the STT provider.</text>
+</svg>
