@@ -1,6 +1,7 @@
 ---
 type: job-profile
 min_salary_month: 0
+target_companies: []
 ---
 # Job search profile
 

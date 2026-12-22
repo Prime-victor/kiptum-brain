@@ -148,6 +148,7 @@ Record a voice note, or forward one, in your bot chat. You get back what it hear
   - Kenyan roles: Annex Careers and MyJobMag.
   - Job-alert emails in Gmail (LinkedIn, BrighterMonday, Fuzu, MyJobMag).
 - **Scoring:** it drops listings it has already seen or that are clearly off-target. It scores the rest against `Jobs/Profile.md` and your CV.
+- **Target companies:** list companies you want to work for under `target_companies:` in `Jobs/Profile.md`. Their listings skip the role filter, are scored first, need 20 fewer fit points, and are flagged 🎯.
 - **Notifying:** it messages you when the fit is at least `JOB_MIN_FIT` and the pay isn't below `min_salary_month`.
 - **Leads:** each match becomes a note in `Jobs/Leads/`, and `Jobs/Pipeline.md` groups them by status.
 
