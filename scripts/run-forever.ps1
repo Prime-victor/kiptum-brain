@@ -3,6 +3,8 @@
 # Windows Task Scheduler runs this at logon; see scripts\install-autostart.ps1.
 
 $ErrorActionPreference = 'Continue'
+# A stray Ctrl+C / console signal ends the bot (then we restart it), never this loop.
+try { [Console]::TreatControlCAsInput = $true } catch {}
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 New-Item -ItemType Directory -Force (Join-Path $root 'data') | Out-Null
