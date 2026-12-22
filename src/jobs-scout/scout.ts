@@ -170,9 +170,13 @@ export async function scanJobs(opts: { days?: number; maxScore?: number } = {}):
     .filter(j => !j.salaryMinUsdYear || (j.salaryMinUsdYear / 12) * KES_PER_USD >= minKes * 0.9)
     .slice(0, opts.maxScore ?? 60);
 
+  // Score against the profile plus the CV (Jobs/CV.md), when there is one.
+  const cvText = await readNote('Jobs/CV.md').then(t => parseNote(t).content.trim()).catch(() => '');
+  const scoringProfile = cvText ? `${profileText}\n\n## CV\n${cvText}` : profileText;
+
   const scores: Score[] = [];
   for (let i = 0; i < candidates.length; i += BATCH) {
-    try { scores.push(...await scoreBatch(profileText, candidates.slice(i, i + BATCH))); }
+    try { scores.push(...await scoreBatch(scoringProfile, candidates.slice(i, i + BATCH))); }
     catch (e: any) { errors.push(`scoring: ${e.message}`); }
   }
 

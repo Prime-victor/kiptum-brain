@@ -36,7 +36,7 @@ Telegram commands: `/today` `/wrap` `/review` `/log 4000 sacco` `/savings` `/fol
 2. **Env file:** copy `.env.example` to `.env`. Set `OWNER_NAME` (your first name) and, if you want savings tracking, `SAVINGS_PLAN`.
 3. **Model:** create a key at openrouter.ai → Keys and set `OPENROUTER_API_KEY`. Free models (ids ending in `:free`) work but can be busy; the app falls back to other free models automatically. Pick models with `MODEL` and `SCORER_MODEL`. To use Anthropic directly, set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
 4. **Telegram:** message **@BotFather**, send `/newbot`, put the token in `TELEGRAM_BOT_TOKEN`. Run `npm start`, send `/start` to your bot, put the chat id it replies with in `TELEGRAM_CHAT_ID`, and restart. The bot ignores every other chat.
-5. **Vault:** the first `npm start` copies `vault-template/` to `vault/`. Fill in `vault/About Me.md` (the agent reads it before every reply) and `vault/Jobs/Profile.md`. Open `vault/` in Obsidian (Open folder as vault).
+5. **Vault:** the first `npm start` copies `vault-template/` to `vault/`. Fill in `vault/About Me.md` (the agent reads it before every reply) and `vault/Jobs/Profile.md`, and optionally paste your CV into `vault/Jobs/CV.md` (leave out phone and email). Open `vault/` in Obsidian (Open folder as vault).
 6. Check it: `npm run smoke` (uses a throwaway vault) and `npm run typecheck`.
 
 ### Connectors (all optional)
@@ -62,7 +62,7 @@ Start-ScheduledTask -TaskName 'Kiptum Brain'                              # star
 
 ## Job scout
 - Sources: Remotive, Himalayas, Jobicy, Remote OK and We Work Remotely (remote roles), Annex Careers and MyJobMag (Kenyan roles), through their public APIs and feeds (each match links back to the original listing), plus job-alert emails in Gmail (turn on alerts at LinkedIn, BrighterMonday, Fuzu, MyJobMag).
-- It drops listings it has seen or that are clearly off-target, scores the rest against `Jobs/Profile.md` with `SCORER_MODEL`, and notifies when fit ≥ `JOB_MIN_FIT` and the pay isn't below `min_salary_month`.
+- It drops listings it has seen or that are clearly off-target, scores the rest against `Jobs/Profile.md` (plus `Jobs/CV.md` if present) with `SCORER_MODEL`, and notifies when fit ≥ `JOB_MIN_FIT` and the pay isn't below `min_salary_month`.
 - Matches become `Jobs/Leads/<date> <company> - <title>.md`; `Jobs/Pipeline.md` groups them by status.
 
 ## Vault layout
