@@ -126,6 +126,30 @@ ok(Boolean(t.saved) && /Thu 1 Jan, 09:00/.test(t.when), `set_reminder tool confi
 const c: any = await (reminderTools.cancelReminderTool as any).execute({ id: `[${t.saved}]` }, {});
 ok(c.cancelled === t.saved, 'cancel_reminder by id');
 
+// Catch-up of daily jobs missed while the PC slept (TIMEZONE = Africa/Nairobi)
+const cu = await import('../jobs/catch-up.js');
+const at = (s: string) => Date.parse(s + '+03:00');
+ok(cu.lastScheduled('0 7 * * *', at('2027-01-05T09:00:00')) === at('2027-01-05T07:00:00'), 'last brief slot is today 07:00');
+ok(cu.lastScheduled('59 23 * * *', at('2027-01-05T08:00:00')) === at('2027-01-04T23:59:00'), 'last backup slot is last night');
+ok(cu.lastScheduled('30 8,17 * * *') === undefined, 'non-daily crons are not caught up');
+let briefs = 0;
+const job = { name: 'test brief', cron: '0 7 * * *', windowHours: 6, fn: async () => { briefs++; } };
+await cu.catchUp([job], at('2027-01-05T07:01:00'));
+ok(briefs === 0, 'catch-up leaves the first 2 minutes to the normal run');
+await cu.catchUp([job], at('2027-01-05T08:23:00'));
+await cu.catchUp([job], at('2027-01-05T08:28:00'));
+ok(briefs === 1, 'missed brief runs once on wake, not again');
+await cu.catchUp([job], at('2027-01-06T14:00:00'));
+ok(briefs === 1, 'too late (past the window): skipped');
+let fails = 0;
+const flakyJob = { name: 'test wrap', cron: '0 21 * * *', windowHours: 3, fn: async () => { fails++; throw new Error('offline'); } };
+for (let i = 0; i < 5; i++) await cu.catchUp([flakyJob], at('2027-01-05T22:00:00') + i * 300_000);
+ok(fails === 3, `failed catch-up retried at most 3 times (${fails})`);
+cu.markRan('test wrap2', at('2027-01-05T21:00:30'));
+let wraps = 0;
+await cu.catchUp([{ name: 'test wrap2', cron: '0 21 * * *', windowHours: 3, fn: async () => { wraps++; } }], at('2027-01-05T22:00:00'));
+ok(wraps === 0, 'a job that ran on time is not caught up');
+
 // Spending
 const sp = await import('../vault/spending.js');
 const { spendingTools } = await import('../tools/spending-tools.js');
