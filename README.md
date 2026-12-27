@@ -185,6 +185,10 @@ Everything lives in `.env`; see [`.env.example`](.env.example) for every option 
 | `FOLLOWUP_NUDGE_CRON` · `FOLLOWUP_STALE_DAYS` | `0 9 * * 1` · `7` | When to nudge, and after how many quiet days |
 | `JOBS_CRON` · `JOB_MIN_FIT` | `30 8,17 * * *` · `70` | Job scout schedule and threshold |
 
+### Obsidian on an Android phone
+
+The nightly backup commits the vault, merges edits pushed from other devices, then pushes. On the phone, clone the vault repo to `Documents/kiptum-brain-vault`, open it in Obsidian, copy `scripts/phone-sync.sh` to `/root/sync.sh` in Termux's Ubuntu, and run `proot-distro login ubuntu -- sh /root/sync.sh` from Termux to sync. If the same lines changed in both places, sync stops and keeps both copies untouched.
+
 ### Vault layout
 
 | Folder | Contents |

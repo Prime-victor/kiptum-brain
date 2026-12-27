@@ -1,4 +1,4 @@
-/** Nightly: commit and push the vault (its own git repo) if anything changed. No LLM. */
+/** Nightly: commit the vault (its own git repo), merge edits pushed from other devices, and push. No LLM. */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +18,19 @@ export async function backupVault(): Promise<{ changed: number; pushed: boolean;
   if (changed) {
     const msg = `Vault backup ${today()}: ${changed} file${changed === 1 ? '' : 's'} changed`;
     await git('commit', '-q', '-m', msg);
+  }
+  // Merge what other devices (e.g. Obsidian on the phone) pushed; otherwise our push is rejected.
+  if (await git('rev-parse', '--abbrev-ref', '@{u}').then(() => true, () => false)) {
+    await git('fetch', '-q');
+    try {
+      await git('merge', '-q', '--no-edit', '@{u}');
+    } catch (e: any) {
+      const conflicts = (await git('diff', '--name-only', '--diff-filter=U')).stdout.trim();
+      // Never leave conflict markers in notes the agent reads.
+      await git('merge', '--abort').catch(() => {});
+      if (conflicts) throw new Error(`same lines edited here and on another device: ${conflicts.split('\n').join(', ')}`);
+      throw e;
+    }
   }
   // Push even with nothing new, in case an earlier push failed (e.g. offline).
   const ahead = (await git('rev-list', '--count', '@{u}..HEAD').catch(() => ({ stdout: '1' }))).stdout.trim();
